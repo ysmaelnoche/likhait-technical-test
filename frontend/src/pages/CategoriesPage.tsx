@@ -98,12 +98,20 @@ const CategoriesPage: React.FC = () => {
       setCategories((prev) => prev.filter((c) => c.id !== category.id));
       showToast("Category deleted successfully.", "success");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Cannot delete category that is currently in use",
-      );
-      showToast("Failed to delete category.", "error");
+      const rawMessage = err instanceof Error ? err.message : "";
+      const loweredMessage = rawMessage.toLowerCase();
+      const isInUseBlocker =
+        loweredMessage.includes("in use") ||
+        loweredMessage.includes("in-use") ||
+        loweredMessage.includes("expense") ||
+        loweredMessage.includes("cannot delete category");
+
+      const deleteMessage = isInUseBlocker
+        ? "Cannot delete category because it is currently used by existing expenses."
+        : rawMessage || "Failed to delete category.";
+
+      setError(deleteMessage);
+      showToast(deleteMessage, "error");
     }
   };
 
