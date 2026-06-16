@@ -47,6 +47,7 @@ RSpec.describe "Api::Expenses", type: :request do
         json = JSON.parse(response.body)
         expect(json["description"]).to eq("Team Lunch")
         expect(json["amount"]).to eq("150.5")
+        expect(Expense.last.payer_name).to eq("Self")
       end
     end
 
