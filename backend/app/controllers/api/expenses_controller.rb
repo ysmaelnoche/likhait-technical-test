@@ -16,7 +16,7 @@ class Api::ExpensesController < ApplicationController
   end
 
   def create
-    expense = Expense.new(expense_params)
+    expense = Expense.new(expense_params_with_defaults)
 
     if expense.save
       render json: format_expense(expense), status: :created
@@ -28,7 +28,7 @@ class Api::ExpensesController < ApplicationController
   def update
     expense = Expense.find(params[:id])
 
-    if expense.update(expense_params)
+    if expense.update(expense_params_with_defaults)
       render json: format_expense(expense)
     else
       render json: { errors: expense.errors.full_messages }, status: :unprocessable_entity
@@ -44,7 +44,11 @@ class Api::ExpensesController < ApplicationController
   private
 
   def expense_params
-    params.require(:expense).permit(:description, :amount, :category_id, :date)
+    params.require(:expense).permit(:description, :amount, :category_id, :date, :payer_name)
+  end
+
+  def expense_params_with_defaults
+    expense_params.to_h.reverse_merge("payer_name" => "Self")
   end
 
   def format_expense(expense)

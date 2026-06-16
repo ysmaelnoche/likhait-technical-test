@@ -14,6 +14,11 @@ import { deleteExpense, updateExpense } from "../services/api";
 interface CalendarExpenseTableProps {
   expenses: Expense[];
   onExpenseUpdated: () => void;
+  onExpenseDeleted?: () => void;
+  onExpenseUpdateError?: () => void;
+  onExpenseDeleteError?: () => void;
+  onExpenseUpdateStart?: (expense: Expense) => Promise<boolean>;
+  onExpenseDeleteStart?: (expense: Expense) => Promise<boolean>;
 }
 
 const ITEMS_PER_PAGE = 10;
@@ -21,6 +26,11 @@ const ITEMS_PER_PAGE = 10;
 export function CalendarExpenseTable({
   expenses,
   onExpenseUpdated,
+  onExpenseDeleted,
+  onExpenseUpdateError,
+  onExpenseDeleteError,
+  onExpenseUpdateStart,
+  onExpenseDeleteStart,
 }: CalendarExpenseTableProps) {
   const [currentPage, setCurrentPage] = useState(1);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -45,19 +55,35 @@ export function CalendarExpenseTable({
 
   const confirmDelete = async () => {
     if (!deletingExpense) return;
+    if (onExpenseDeleteStart) {
+      const shouldContinue = await onExpenseDeleteStart(deletingExpense);
+      if (!shouldContinue) return;
+    }
     try {
       await deleteExpense(deletingExpense.id);
       setIsDeleteModalOpen(false);
       setDeletingExpense(null);
-      onExpenseUpdated();
+      if (onExpenseDeleted) {
+        onExpenseDeleted();
+      } else {
+        onExpenseUpdated();
+      }
     } catch (error) {
       console.error("Failed to delete expense:", error);
-      alert("Failed to delete expense");
+      if (onExpenseDeleteError) {
+        onExpenseDeleteError();
+      } else {
+        alert("Failed to delete expense");
+      }
     }
   };
 
   const handleUpdate = async (data: ExpenseFormData) => {
     if (!editingExpense) return;
+    if (onExpenseUpdateStart) {
+      const shouldContinue = await onExpenseUpdateStart(editingExpense);
+      if (!shouldContinue) return;
+    }
     try {
       await updateExpense(editingExpense.id, data);
       setIsEditModalOpen(false);
@@ -65,6 +91,9 @@ export function CalendarExpenseTable({
       onExpenseUpdated();
     } catch (error) {
       console.error("Failed to update expense:", error);
+      if (onExpenseUpdateError) {
+        onExpenseUpdateError();
+      }
       throw error;
     }
   };
@@ -200,6 +229,7 @@ export function CalendarExpenseTable({
               setEditingExpense(null);
             }}
             submitLabel="Update Expense"
+            categories={Array.from(new Set(expenses.map((expense) => expense.category))).filter(Boolean)}
           />
         )}
       </Modal>

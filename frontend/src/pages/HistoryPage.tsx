@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { getExpenses, createExpense } from "../services/api";
+import { getExpenses, createExpense, fetchCategories, createCategory } from "../services/api";
 import { Expense, ExpenseFormData } from "../types";
 import YearNavigation from "../components/YearNavigation";
 import { MonthNavigation } from "../components/MonthNavigation";
@@ -8,11 +8,18 @@ import { CalendarExpenseTable } from "../components/CalendarExpenseTable";
 import { ExpenseForm } from "../components/ExpenseForm";
 import { Modal, Button } from "../vibes";
 import { COLORS } from "../constants/colors";
+import { useToast } from "../components/ToastProvider";
 
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [categoryError, setCategoryError] = useState("");
+  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+  const { showToast } = useToast();
 
   // Get year and month from URL params, default to current date if not provided
   const getInitialYearMonth = () => {
@@ -49,6 +56,20 @@ const HistoryPage: React.FC = () => {
     fetchExpenses();
   }, [selectedYear, selectedMonth]);
 
+  useEffect(() => {
+    loadCategories();
+  }, []);
+
+  const loadCategories = async () => {
+    try {
+      const data = await fetchCategories();
+      setCategories(data.map((c) => c.name));
+    } catch (error) {
+      console.error("Error fetching categories:", error);
+      showToast("Failed to load categories.", "error");
+    }
+  };
+
   const fetchExpenses = async () => {
     try {
       setLoading(true);
@@ -56,6 +77,7 @@ const HistoryPage: React.FC = () => {
       setExpenses(data);
     } catch (error) {
       console.error("Error fetching expenses:", error);
+      showToast("Failed to load expenses.", "error");
     } finally {
       setLoading(false);
     }
@@ -75,11 +97,51 @@ const HistoryPage: React.FC = () => {
     try {
       await createExpense(data);
       setIsModalOpen(false);
-      fetchExpenses();
+      await fetchExpenses();
+      showToast("Expense added successfully.", "success");
     } catch (error) {
       console.error("Error creating expense:", error);
+      showToast("Failed to add expense.", "error");
       throw error;
     }
+  };
+
+  const handleCreateCategory = async () => {
+    const name = newCategoryName.trim();
+    if (!name) {
+      setCategoryError("Category name is required");
+      return;
+    }
+
+    setIsCreatingCategory(true);
+    setCategoryError("");
+
+    try {
+      const created = await createCategory(name);
+      setCategories((prev) => {
+        const next = [ ...prev, created.name ];
+        return Array.from(new Set(next)).sort((a, b) => a.localeCompare(b));
+      });
+      setIsCategoryModalOpen(false);
+      setNewCategoryName("");
+      showToast("Category created successfully.", "success");
+    } catch (error) {
+      console.error("Error creating category:", error);
+      setCategoryError("Unable to create category. It may already exist.");
+      showToast("Failed to create category.", "error");
+    } finally {
+      setIsCreatingCategory(false);
+    }
+  };
+
+  const handleExpenseUpdated = async () => {
+    await fetchExpenses();
+    showToast("Expense updated successfully.", "success");
+  };
+
+  const handleExpenseDeleted = async () => {
+    await fetchExpenses();
+    showToast("Expense deleted successfully.", "success");
   };
 
   // Calculate category breakdown
@@ -96,11 +158,11 @@ const HistoryPage: React.FC = () => {
     {} as Record<string, { category: string; amount: number; count: number }>,
   );
 
-  const categories = Object.values(categoryData).sort(
+  const categorySummary = Object.values(categoryData).sort(
     (a, b) => b.amount - a.amount,
   );
-  const total = categories.reduce((sum, cat) => sum + cat.amount, 0);
-  const totalCount = categories.reduce((sum, cat) => sum + cat.count, 0);
+  const total = categorySummary.reduce((sum, cat) => sum + cat.amount, 0);
+  const totalCount = categorySummary.reduce((sum, cat) => sum + cat.count, 0);
 
   const pageStyle: React.CSSProperties = {
     padding: "48px 64px",
@@ -148,9 +210,14 @@ const HistoryPage: React.FC = () => {
             onYearChange={handleYearChange}
           />
         </div>
-        <Button variant="primary" onClick={() => setIsModalOpen(true)}>
-          Add Expense
-        </Button>
+        <div style={{ display: "flex", gap: "12px" }}>
+          <Button variant="secondary" onClick={() => setIsCategoryModalOpen(true)}>
+            Add Category
+          </Button>
+          <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+            Add Expense
+          </Button>
+        </div>
       </div>
 
       <MonthNavigation
@@ -165,14 +232,17 @@ const HistoryPage: React.FC = () => {
         ) : (
           <>
             <CategoryBreakdown
-              categories={categories}
+              categories={categorySummary}
               total={total}
               totalCount={totalCount}
             />
             <div style={{ marginTop: "32px" }}>
               <CalendarExpenseTable
                 expenses={expenses}
-                onExpenseUpdated={fetchExpenses}
+                onExpenseUpdated={handleExpenseUpdated}
+                onExpenseDeleted={handleExpenseDeleted}
+                onExpenseUpdateError={() => showToast("Failed to update expense.", "error")}
+                onExpenseDeleteError={() => showToast("Failed to delete expense.", "error")}
               />
             </div>
           </>
@@ -187,7 +257,50 @@ const HistoryPage: React.FC = () => {
         <ExpenseForm
           onSubmit={handleAddExpense}
           onCancel={() => setIsModalOpen(false)}
+          categories={categories}
         />
+      </Modal>
+
+      <Modal
+        isOpen={isCategoryModalOpen}
+        onClose={() => {
+          setIsCategoryModalOpen(false);
+          setCategoryError("");
+        }}
+        title="Add New Category"
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <input
+            type="text"
+            placeholder="Enter category name"
+            value={newCategoryName}
+            onChange={(e) => {
+              setNewCategoryName(e.target.value);
+              if (categoryError) setCategoryError("");
+            }}
+            style={{ padding: "10px 12px", borderRadius: "8px", border: "1px solid #d0d5dd" }}
+          />
+          {categoryError && (
+            <div style={{ color: "#d92d20", fontSize: "14px" }}>{categoryError}</div>
+          )}
+          <div style={{ display: "flex", gap: "8px" }}>
+            <Button
+              variant="primary"
+              onClick={handleCreateCategory}
+              disabled={isCreatingCategory}
+              fullWidth
+            >
+              {isCreatingCategory ? "Saving..." : "Save Category"}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setIsCategoryModalOpen(false)}
+              disabled={isCreatingCategory}
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
