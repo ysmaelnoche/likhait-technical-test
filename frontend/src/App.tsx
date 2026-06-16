@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import Sidebar from "./components/Sidebar";
 import HistoryPage from "./pages/HistoryPage";
+import CategoriesPage from "./pages/CategoriesPage";
 import { COLORS } from "./constants/colors";
+import { ToastProvider } from "./components/ToastProvider";
 
 function App() {
   const [currentPage, setCurrentPage] = useState("history");
@@ -24,17 +26,20 @@ function App() {
   };
 
   return (
-    <div style={appStyle}>
-      <Sidebar
-        currentPage={currentPage}
-        onNavigate={setCurrentPage}
-        isCollapsed={isSidebarCollapsed}
-        onToggleCollapse={handleToggleSidebar}
-      />
-      <main style={mainStyle}>
-        {currentPage === "history" && <HistoryPage />}
-      </main>
-    </div>
+    <ToastProvider>
+      <div style={appStyle}>
+        <Sidebar
+          currentPage={currentPage}
+          onNavigate={setCurrentPage}
+          isCollapsed={isSidebarCollapsed}
+          onToggleCollapse={handleToggleSidebar}
+        />
+        <main style={mainStyle}>
+          {currentPage === "history" && <HistoryPage />}
+          {currentPage === "categories" && <CategoriesPage />}
+        </main>
+      </div>
+    </ToastProvider>
   );
 }
 
