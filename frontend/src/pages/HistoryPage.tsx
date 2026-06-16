@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { getExpenses, createExpense, fetchCategories, createCategory } from "../services/api";
 import { Expense, ExpenseFormData } from "../types";
 import YearNavigation from "../components/YearNavigation";
@@ -10,6 +10,8 @@ import { Modal, Button } from "../vibes";
 import { COLORS } from "../constants/colors";
 import { useToast } from "../components/ToastProvider";
 
+type SortOrder = "desc" | "asc";
+
 const HistoryPage: React.FC = () => {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
@@ -19,6 +21,11 @@ const HistoryPage: React.FC = () => {
   const [newCategoryName, setNewCategoryName] = useState("");
   const [categoryError, setCategoryError] = useState("");
   const [isCreatingCategory, setIsCreatingCategory] = useState(false);
+
+  // NEW: History-only filters
+  const [sortOrder, setSortOrder] = useState<SortOrder>("desc"); // default: newest first
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+
   const { showToast } = useToast();
 
   // Get year and month from URL params, default to current date if not provided
@@ -119,7 +126,7 @@ const HistoryPage: React.FC = () => {
     try {
       const created = await createCategory(name);
       setCategories((prev) => {
-        const next = [ ...prev, created.name ];
+        const next = [...prev, created.name];
         return Array.from(new Set(next)).sort((a, b) => a.localeCompare(b));
       });
       setIsCategoryModalOpen(false);
@@ -144,8 +151,24 @@ const HistoryPage: React.FC = () => {
     showToast("Expense deleted successfully.", "success");
   };
 
-  // Calculate category breakdown
-  const categoryData = expenses.reduce(
+  // NEW: apply category filter + date sort (History page only)
+  const filteredExpenses = useMemo(() => {
+    const byCategory =
+      selectedCategory === "all"
+        ? expenses
+        : expenses.filter((expense) => (expense.category || "Uncategorized") === selectedCategory);
+
+    const sorted = [...byCategory].sort((a, b) => {
+      const aTime = new Date(a.date).getTime();
+      const bTime = new Date(b.date).getTime();
+      return sortOrder === "asc" ? aTime - bTime : bTime - aTime;
+    });
+
+    return sorted;
+  }, [expenses, selectedCategory, sortOrder]);
+
+  // Calculate category breakdown (based on filtered results so cards and table stay consistent)
+  const categoryData = filteredExpenses.reduce(
     (acc, expense) => {
       const category = expense.category || "Uncategorized";
       if (!acc[category]) {
@@ -226,6 +249,50 @@ const HistoryPage: React.FC = () => {
         onMonthChange={handleMonthChange}
       />
 
+      {/* NEW: Controls */}
+      <div
+        style={{
+          display: "flex",
+          gap: "12px",
+          alignItems: "center",
+          flexWrap: "wrap",
+          marginTop: "16px",
+        }}
+      >
+        <Button
+          variant="secondary"
+          onClick={() => setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
+        >
+          {sortOrder === "asc" ? "Sort: Oldest to Newest" : "Sort: Newest to Oldest"}
+        </Button>
+
+        <select
+          value={selectedCategory}
+          onChange={(e) => setSelectedCategory(e.target.value)}
+          style={{
+            padding: "10px 12px",
+            borderRadius: "8px",
+            border: "1px solid #d0d5dd",
+            background: "#fff",
+            minWidth: "220px",
+          }}
+        >
+          <option value="all">All Categories</option>
+          {Array.from(
+            new Set([
+              ...categories,
+              ...expenses.map((e) => e.category || "Uncategorized"),
+            ]),
+          )
+            .sort((a, b) => a.localeCompare(b))
+            .map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+        </select>
+      </div>
+
       <div>
         {loading ? (
           <div style={loadingStyle}>Loading...</div>
@@ -238,7 +305,7 @@ const HistoryPage: React.FC = () => {
             />
             <div style={{ marginTop: "32px" }}>
               <CalendarExpenseTable
-                expenses={expenses}
+                expenses={filteredExpenses}
                 onExpenseUpdated={handleExpenseUpdated}
                 onExpenseDeleted={handleExpenseDeleted}
                 onExpenseUpdateError={() => showToast("Failed to update expense.", "error")}
