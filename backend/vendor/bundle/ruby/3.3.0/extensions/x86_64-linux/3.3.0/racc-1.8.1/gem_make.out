@@ -1,0 +1,18 @@
+current directory: /rails/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+/usr/local/bin/ruby extconf.rb
+creating Makefile
+
+current directory: /rails/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20260616-7-8wylfq sitelibdir\=./.gem.20260616-7-8wylfq clean
+
+current directory: /rails/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20260616-7-8wylfq sitelibdir\=./.gem.20260616-7-8wylfq
+compiling cparse.c
+linking shared-object racc/cparse.so
+
+current directory: /rails/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20260616-7-8wylfq sitelibdir\=./.gem.20260616-7-8wylfq install
+/usr/bin/install -c -m 0755 cparse.so ./.gem.20260616-7-8wylfq/racc
+
+current directory: /rails/vendor/bundle/ruby/3.3.0/gems/racc-1.8.1/ext/racc/cparse
+make DESTDIR\= sitearchdir\=./.gem.20260616-7-8wylfq sitelibdir\=./.gem.20260616-7-8wylfq clean
